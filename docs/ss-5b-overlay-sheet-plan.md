@@ -1,10 +1,10 @@
 # SS-5b: the overlay as a sheet
 
 A second design for the plugin's overlay, built from the same commit as SS-5
-(`ca2662e`) without its code, so the owner can compare the two and keep one.
+(`ca2662e`) without its code, so the owner could compare the two and keep one.
 
-**Status:** built on `ss-5b`, 2026-12-28. Not pushed or merged. Waiting for the
-owner to choose between `ss-5` and `ss-5b`; the other branch is then dropped.
+**Status:** chosen by the owner on 2026-12-28 over the first design, the card on
+`ss-5`, which was dropped unmerged. Released in 0.1.4.
 
 ## What it is
 
@@ -19,8 +19,8 @@ way over to the other. One time is always chosen, and the bottom line names it:
 
 ## Decisions, and what else was considered
 
-None of these were in the request. Settled by the builder on 2026-12-28, open
-to change.
+None of these were in the request. Settled by the builder on 2026-12-28; the
+owner chose the result as a whole.
 
 | # | Decision | Instead of |
 | --- | --- | --- |
@@ -72,9 +72,3 @@ to change.
   a dry run, and closing by itself worked.
 - Not tried: macOS, and a real armed send from the overlay in Herdr. The tests
   arm one with stand-ins.
-
-## Left for after the choice
-
-- `docs/media/plugin.png` in the README still shows the old overlay.
-- `bin/tryout`, which is not in git, holds a manifest with its own plugin id, so
-  both designs can be linked at once. It goes with the worktree.

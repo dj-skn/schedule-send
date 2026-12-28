@@ -216,6 +216,15 @@ Each failure goes to the job's log and, unless `--quiet` is set, to a Herdr
 notification. A failed scheduling attempt is rolled back; if that cannot be
 done safely, the state stays for inspection.
 
+Herdr's toasts are off by default, and it then shows no notification without
+saying so. To see them, turn them on in its `config.toml` and run
+`herdr server reload-config`:
+
+```toml
+[ui.toast]
+delivery = "herdr" # or "terminal" or "system", for a desktop notification
+```
+
 ## Manage jobs and missed runs
 
 Each job has an ID, shown in its receipt and in `--list`:
