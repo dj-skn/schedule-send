@@ -4,7 +4,7 @@
 #
 # The scenario directory holds:
 #   agent-list.json, pane-list.json    what `agent list` and `pane list` print
-#   visible-<pane>.txt                 `agent read --source visible`
+#   visible-<pane>.txt                 `agent read` and `pane read --source visible`
 #   recent-<pane>.txt                  `agent read --source recent-unwrapped`
 #   process-<pane>.txt                 a plain pane's foreground process name
 #   prompt-error.json                  makes `agent prompt` fail with this reply
@@ -32,7 +32,7 @@ case "${1:-} ${2:-}" in
     [ -f "$f" ] && name="$(cat "$f")"
     jq -n --arg n "$name" '{result: {process_info: {foreground_processes: [{name: $n}]}}}'
     ;;
-  "agent read")
+  "agent read" | "pane read")
     pane="$3" source="$5"
     case "$source" in
       visible) f="$(file_for visible "$pane" .txt)" ;;

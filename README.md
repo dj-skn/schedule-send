@@ -34,9 +34,10 @@
   sends and confirms the agent took the text.
   [delivery →](docs/usage.md#delivery-and-failures)
 - **Tells you when it can't** — any failure raises a Herdr notification,
-  unless you pass `--quiet`.
-- **One key in Herdr** — the [plugin](#herdr-plugin) schedules from an overlay
-  on the focused pane.
+  unless you pass `--quiet`. Herdr shows them once you
+  [turn its toasts on](docs/usage.md#delivery-and-failures).
+- **One key in Herdr** — the [plugin](#herdr-plugin) opens a sheet over the
+  focused pane, with the agent's last words still in view.
 - **Built for scripts** — `--dry-run` previews a job, and `--json` gives output
   a script can read.
 
@@ -112,7 +113,7 @@ The [usage reference](docs/usage.md) lists every option.
 
 ## Herdr plugin
 
-![The overlay over a Claude Code agent with no usage limit, reading "+30 min" back as a time](docs/media/plugin.png)
+![The overlay over a Claude Code agent held by a usage limit: a message, the list of times, and the receipt](docs/media/plugin.gif)
 
 Install it with Herdr 0.9.5 or newer:
 
@@ -134,8 +135,13 @@ command = "dj-skn.schedule-send.schedule"
 description = "schedule a send"
 ```
 
-Focus an agent or a shell pane and press the key. An overlay asks what to send
-and when, with the same proposals as a terminal run.
+Focus an agent or a shell pane and press the key. A sheet opens under what the
+pane shows: type a message, choose a time with the arrows, and press Enter.
+Tab lets you type a time of your own, and Esc cancels.
+[The plugin →](docs/usage.md#the-herdr-plugin)
+
+The sheet needs schedule-send 0.1.4 or newer. The plugin leaves a program you
+already have as it is, so upgrade that too; an older one asks step by step.
 
 ## Documentation
 

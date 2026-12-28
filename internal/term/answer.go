@@ -68,6 +68,13 @@ func keyByKey(f *os.File) (restore func(), queued int, err error) {
 	return restore, int(n), nil
 }
 
+// Raw makes the terminal f hand over each key as it is pressed, unechoed and
+// with Ctrl-C as a key, until restore is called.
+func Raw(f *os.File) (restore func(), err error) {
+	restore, _, err = keyByKey(f)
+	return restore, err
+}
+
 func termios(fd, request uintptr, t *syscall.Termios) error {
 	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, fd, request, uintptr(unsafe.Pointer(t))); errno != 0 {
 		return errno

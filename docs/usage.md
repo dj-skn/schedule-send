@@ -216,6 +216,15 @@ Each failure goes to the job's log and, unless `--quiet` is set, to a Herdr
 notification. A failed scheduling attempt is rolled back; if that cannot be
 done safely, the state stays for inspection.
 
+Herdr's toasts are off by default, and it then shows no notification without
+saying so. To see them, turn them on in its `config.toml` and run
+`herdr server reload-config`:
+
+```toml
+[ui.toast]
+delivery = "herdr" # or "terminal" or "system", for a desktop notification
+```
+
 ## Manage jobs and missed runs
 
 Each job has an ID, shown in its receipt and in `--list`:
@@ -316,12 +325,35 @@ command = "dj-skn.schedule-send.schedule"
 description = "schedule a send"
 ```
 
-The overlay asks what to send and when. On an agent, Enter keeps `resume`;
-a shell pane needs an answer. On an agent held by a usage limit, Enter takes
-one minute after the reset; otherwise, type a time. If the agent already has
-a send at that minute, the overlay says so and asks for another time,
-keeping the message. Ctrl-C cancels. The overlay stays open until you press
-Enter, so you can read the receipt.
+The pane stays in view, dimmed, and a sheet under its last line asks what to
+send and when. A time is always chosen, and Enter schedules what is on
+screen:
+
+- **The message.** What you type goes here. Left empty, an agent gets `resume`,
+  or the `--message` from the `args` file below. A shell pane needs a command.
+  A pasted line break stays in the message.
+- **The time.** Up and Down choose one: the limit's reset plus a minute when
+  the agent is held by one, some times from now, the next morning at 9:00, or
+  another time that you type. While a reset is certain, only times after it are
+  listed; an earlier one can still be typed, with a warning.
+
+| Key | What it does |
+| --- | --- |
+| Enter | Schedules. The line at the bottom says for when. |
+| Esc, Ctrl-C | Cancels and closes. |
+| Up, Down | Choose a time. |
+| Tab | Goes to typing a time, and back to the message. |
+| Alt-Enter, Ctrl-J | Start a new line in the message. |
+| Ctrl-A, Ctrl-E, Ctrl-U, Ctrl-W, Alt-Left, Alt-Right | Move and delete, as in a shell. |
+
+The receipt shows for about two seconds, then the overlay closes; any key
+closes it sooner. If something went wrong, it waits for a key instead.
+
+This is `schedule-send --overlay --pane ID`, which also works in a terminal.
+With a program older than the plugin, a pane under 24 columns or 5 rows, or
+`--json` in the `args` file, the overlay asks the plain questions of a terminal
+run instead, and stays open until you press Enter. `--overlay` ends with exit
+status 2 in those cases, before anything is scheduled.
 
 Options for every job scheduled from the plugin go in a file named `args`, in
 the plugin's configuration directory. This prints that directory:
@@ -340,7 +372,8 @@ read. A line that starts with `#` is a comment:
 
 The plugin looks for the program on `PATH`, then in `~/.local/bin` and
 Homebrew's directories, because Herdr starts plugin commands with its
-server's `PATH`. Its install step leaves an existing install alone. When the
+server's `PATH`. When `herdr` is not on it either, the plugin uses the one that
+started it. Its install step leaves an existing install alone. When the
 program is missing, it runs `install.sh` on Linux, and on macOS it stops and
 prints the Homebrew command.
 

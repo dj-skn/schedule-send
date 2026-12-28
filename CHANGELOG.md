@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `--overlay` asks on a sheet over a dimmed view of the target pane: a message
+  that can have several lines, and a list of times with one always chosen, so
+  one Enter schedules what is on screen. The receipt closes by itself.
+
+### Changed
+
+- The Herdr plugin uses `--overlay`. With an older program, or in a very small
+  pane, it asks as before.
+- Builds need Go 1.27.5 or newer.
+
+### Fixed
+
+- The Herdr plugin said "herdr is not on PATH." when Herdr's server ran without
+  herdr's own directory on its `PATH`. It now uses the herdr that started it.
+
 ## [0.1.3] - 2026-11-06
 
 ### Added

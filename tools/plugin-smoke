@@ -34,8 +34,18 @@ standin() { # directory, name: a schedule-send that records how it was run
   cat > "$1/schedule-send" <<S
 #!/bin/sh
 [ "\${1:-}" = --version ] && { echo "schedule-send 9.9.9-$2"; exit 0; }
+[ "\${1:-}" = --overlay ] && exit 2 # as a program too old to know it does
 echo "$2: \$*" >> "$work/runs"
 echo "receipt from $2"
+S
+  chmod +x "$1/schedule-send"
+}
+overlaid() { # directory, exit status: one that shows the overlay, and names the herdr it was given
+  mkdir -p "$1"
+  cat > "$1/schedule-send" <<S
+#!/bin/sh
+echo "\$* herdr=\${HERDR_BIN_OVERRIDE:-}" >> "$work/runs"
+exit $2
 S
   chmod +x "$1/schedule-send"
 }
@@ -83,6 +93,33 @@ for shell in sh dash; do
   printf '\n' | env HOME="$work/home" PATH="$bare" SCHEDULE_SEND_PLUGIN_PLACES="$work/places/int" "$shell" plugin/prompt.sh > "$work/out" 2>&1 || true
   check "still waits for Enter after Ctrl-C, under $shell" sh -c "grep -q cancelled '$work/out' && grep -q 'Press Enter to close' '$work/out'"
 done
+
+for ended in 0 1 130; do
+  : > "$work/runs"
+  overlaid "$work/places/new" "$ended"
+  status=0
+  prompt SCHEDULE_SEND_PLUGIN_PLACES="$work/places/new" SCHEDULE_SEND_TARGET=wB:p1 || status=$?
+  check "leaves an overlay that ended with $ended at that, without asking for Enter" sh -c "[ $status -eq $ended ] && [ ! -s '$work/out' ] && [ \"\$(wc -l < '$work/runs')\" -eq 1 ] && grep -q '^--overlay --pane wB:p1 ' '$work/runs'"
+done
+: > "$work/runs"
+prompt SCHEDULE_SEND_PLUGIN_PLACES="$work/places/new" || true
+check "asks the plain way when it knows no pane" grep -q -x ' herdr=' "$work/runs"
+
+# herdr's own directory is often missing from its server's PATH.
+bareherdr=
+old_ifs=$IFS
+IFS=:
+for dir in $bare; do
+  [ -x "$dir/herdr" ] || bareherdr="${bareherdr:+$bareherdr:}$dir"
+done
+IFS=$old_ifs
+: > "$work/runs"
+prompt PATH="$bareherdr" HERDR_BIN_PATH="$work/herdr" SCHEDULE_SEND_PLUGIN_PLACES="$work/places/new" SCHEDULE_SEND_TARGET=wB:p1 || true
+check "names the herdr that runs it when PATH has none" grep -q "herdr=$work/herdr\$" "$work/runs"
+mkdir -p "$work/withherdr" && cp "$work/herdr" "$work/withherdr/herdr"
+: > "$work/runs"
+prompt PATH="$work/withherdr:$bareherdr" HERDR_BIN_PATH="$work/herdr" SCHEDULE_SEND_PLUGIN_PLACES="$work/places/new" SCHEDULE_SEND_TARGET=wB:p1 || true
+check "and leaves the one on PATH alone" grep -q 'herdr=$' "$work/runs"
 
 status=0
 prompt SCHEDULE_SEND_PLUGIN_PLACES="$work/empty" || status=$?
