@@ -295,18 +295,36 @@ func ListStyled(w io.Writer, c term.Colors, jobs []Job, now int64) {
 // six days of now either way, with the date further off, and the seconds only
 // when they are not zero.
 func Time(epoch, now int64) string {
-	day := func(e int64) time.Time {
-		y, m, d := time.Unix(e, 0).In(when.Loc).Date()
-		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-	}
 	layout := when.WeekdayMinute
-	if days := day(epoch).Sub(day(now)) / (24 * time.Hour); days < -6 || days > 6 {
+	if days := DaysAhead(epoch, now); days < -6 || days > 6 {
 		layout = "Mon Jan 2 15:04"
 	}
 	if time.Unix(epoch, 0).In(when.Loc).Second() != 0 {
 		layout += ":05"
 	}
 	return when.Format(epoch, layout)
+}
+
+// Clock is an epoch as briefly as it reads unambiguously: the time alone
+// today, with the weekday in the six days after, with the date beyond.
+func Clock(epoch, now int64) string {
+	switch days := DaysAhead(epoch, now); {
+	case days == 0:
+		return when.Format(epoch, when.Minute)
+	case days > 0 && days <= 6:
+		return when.Format(epoch, when.WeekdayMinute)
+	default:
+		return when.Format(epoch, when.MonthDayMinute)
+	}
+}
+
+// DaysAhead is how many calendar days epoch is after now, negative before it.
+func DaysAhead(epoch, now int64) int {
+	day := func(e int64) time.Time {
+		y, m, d := time.Unix(e, 0).In(when.Loc).Date()
+		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	}
+	return int(day(epoch).Sub(day(now)) / (24 * time.Hour))
 }
 
 func firstLine(s string) string {

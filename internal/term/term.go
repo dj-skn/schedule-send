@@ -20,11 +20,18 @@ func IsTerminal(fd uintptr) bool {
 // Width is how many columns wide the terminal on fd is, or 0 when that cannot
 // be read, as for a pipe.
 func Width(fd uintptr) int {
+	cols, _ := Size(fd)
+	return cols
+}
+
+// Size is how many columns and rows the terminal on fd has, or zeros when
+// that cannot be read.
+func Size(fd uintptr) (cols, rows int) {
 	var size struct{ Rows, Cols, X, Y uint16 }
 	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, fd, syscall.TIOCGWINSZ, uintptr(unsafe.Pointer(&size))); errno != 0 {
-		return 0
+		return 0, 0
 	}
-	return int(size.Cols)
+	return int(size.Cols), int(size.Rows)
 }
 
 // Colors holds the escape codes for one output, all empty when it is not a

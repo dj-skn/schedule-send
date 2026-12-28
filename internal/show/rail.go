@@ -113,9 +113,21 @@ func (r Report) railLines(c term.Colors) []string {
 	if r.Cwd != "" {
 		place += " · " + target.PrettyCwd(r.Cwd)
 	}
-	lines := []string{place}
+	lines := append([]string{place}, r.Facts(c)...)
+	if r.Kind == "agent" && r.Limit.State == limit.None {
+		lines = append(lines, p.dim("no usage limit on its screen").s)
+	}
+	return lines
+}
+
+// Facts is what there is to know of an agent before sending to it: that it
+// is blocked, and what its screen says of a usage limit. It is empty when
+// there is nothing, and for a plain pane.
+func (r Report) Facts(c term.Colors) []string {
+	p := palette(c)
+	var lines []string
 	if r.Kind != "agent" {
-		return lines
+		return nil
 	}
 	if r.Status == "blocked" && r.Keys == "" {
 		lines = append(lines, p.red("◐").s+" blocked on a prompt right now")
@@ -128,7 +140,7 @@ func (r Report) railLines(c term.Colors) []string {
 	}
 	switch {
 	case st.State == limit.None:
-		return append(lines, p.dim("no usage limit on its screen").s)
+		return lines
 	case st.State == limit.Over && st.Reset != 0:
 		return append(lines, p.green("✓").s+" its "+name+" is over"+
 			p.dim(" · the reset at "+Time(st.Reset, r.Now)+" passed").s)
