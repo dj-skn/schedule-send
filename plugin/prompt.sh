@@ -2,7 +2,9 @@
 # Runs in the plugin's pane. It schedules a send to the pane the action was
 # invoked on: with a usage-limit notice on its screen, schedule-send proposes
 # the reset time; otherwise it asks for one. The pane closes when this script
-# ends, so it waits for Enter and the receipt can be read.
+# ends. Under --overlay the program takes the whole pane and shows how the run
+# came out itself; asked the plain way, this waits for Enter so the receipt can
+# be read.
 set -u
 . "$(dirname "$0")/find.sh"
 
@@ -36,5 +38,22 @@ if [ -n "${HERDR_PLUGIN_CONFIG_DIR:-}" ] && [ -f "$args" ]; then
 fi
 if [ -n "${SCHEDULE_SEND_TARGET:-}" ]; then
   set -- --pane "$SCHEDULE_SEND_TARGET" "$@"
+fi
+
+# Herdr starts plugins with its server's PATH, which may lack herdr's own
+# directory, and names the binary here instead.
+if ! command -v herdr > /dev/null 2>&1 && [ -x "${HERDR_BIN_PATH:-}" ]; then
+  export HERDR_BIN_OVERRIDE="${HERDR_BIN_OVERRIDE:-$HERDR_BIN_PATH}"
+fi
+
+# Status 2 is a run that asked nothing: the program is older than --overlay,
+# the pane is too small for it, or the args file has something it cannot take.
+if [ -n "${SCHEDULE_SEND_TARGET:-}" ]; then
+  status=0
+  "$bin" --overlay "$@" 2> /dev/null || status=$?
+  if [ "$status" -ne 2 ]; then
+    trap - EXIT
+    exit "$status"
+  fi
 fi
 "$bin" "$@"
