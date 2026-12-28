@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-28
+
 ### Added
 
 - `--overlay` asks on a sheet over a dimmed view of the target pane: a message
