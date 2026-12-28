@@ -59,7 +59,8 @@ scheduling.
 | `internal/job` | State files, locking, and cleanup, with each system's timers in its own file (`systemd_linux.go`, `launchd_darwin.go`). |
 | `internal/installpath` | The recorded installation path and the path rules `tools/build` shares. |
 | `internal/worker` | Delivery and submission verification. |
-| `internal/show`, `term` | Text/JSON output and terminal handling. |
+| `internal/show`, `term` | Text/JSON output, the plugin's sheet, and terminal handling. |
+| `internal/input` | Key presses and text editing on the plugin's sheet. |
 | `herdr-plugin.toml`, `plugin` | The Herdr plugin: one action that opens the scheduling prompt for the focused agent. |
 | `.githooks`, `tools` | Automatic installation, builds, and verification. |
 | `testdata` | Stand-in commands, test fixtures, the demo scenario, and the zsh baseline. |

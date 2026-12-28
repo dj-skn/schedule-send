@@ -134,8 +134,8 @@ command = "dj-skn.schedule-send.schedule"
 description = "schedule a send"
 ```
 
-Focus an agent or a shell pane and press the key. An overlay asks what to send
-and when, with the same proposals as a terminal run.
+Focus an agent or a shell pane and press the key. A sheet opens under what the
+pane shows: type a message, choose a time with the arrows, and press Enter.
 
 ## Documentation
 
