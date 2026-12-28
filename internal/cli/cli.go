@@ -62,7 +62,7 @@ type options struct {
 	panesOnly, allowSelf, force  bool
 	quiet, dryRun, persistent    bool
 	auto, haveMessage, defaulted bool
-	json                         bool
+	json, overlay                bool
 	operation, operationID       string
 }
 
@@ -80,6 +80,7 @@ type app struct {
 	selfPane       string                 // HERDR_PANE_ID
 	installedPath  func() (string, error) // private injection for isolated tests
 	ttyWidth       func() int             // the terminal's columns, for isolated tests
+	ttySize        func() (int, int)      // its columns and rows, for isolated tests
 	exit           func(code int)         // os.Exit; tests catch it
 	statusTimeouts statusTimeouts         // private deadlines for isolated tests
 
@@ -90,6 +91,7 @@ type app struct {
 	lim   map[string]limit.Status // set by limits
 	sends map[string][]queuedSend // set by queued
 	ask   *asker                  // set by asking, at the first question
+	sheet *sheet                  // set under --overlay, which asks on it instead
 }
 
 // asker is the terminal a run asks its questions on, drawn as a rail. It is
@@ -225,6 +227,15 @@ func (a *app) main(args []string) int {
 			break
 		}
 	}
+	// The sheet comes up before anything is looked up, so a failure of that
+	// is shown on it too.
+	if slices.Contains(args, "--overlay") {
+		if err := a.openSheet(); err != nil {
+			fmt.Fprintln(a.stderr, err)
+			return noOverlay
+		}
+		defer a.sheet.close()
+	}
 	err := a.run(args)
 	if a.ask != nil {
 		a.doneAsking()
@@ -250,6 +261,8 @@ func (a *app) main(args []string) int {
 // once a question was asked, and otherwise on stderr.
 func (a *app) failed(f failure) {
 	switch {
+	case a.sheet != nil:
+		a.sheet.fail(f)
 	case a.o.json:
 		a.writeError(f)
 	case a.ask != nil && f.kind == "cancelled":
@@ -280,8 +293,13 @@ func emit(w io.Writer, v any) {
 
 // note and warn are the asides on stderr. Under --json each is its own object,
 // so stderr stays something a script can read. A warning given once a question
-// was asked goes on the rail instead, among the steps it is about.
+// was asked goes on the rail instead, among the steps it is about, and under
+// --overlay both are shown with how the run came out.
 func (a *app) note(msg string) {
+	if a.sheet != nil {
+		a.sheet.warnings = append(a.sheet.warnings, msg)
+		return
+	}
 	if a.o.json {
 		emit(a.stderr, struct {
 			Note string `json:"note"`
@@ -292,6 +310,10 @@ func (a *app) note(msg string) {
 }
 
 func (a *app) warn(msg string) {
+	if a.sheet != nil {
+		a.sheet.warnings = append(a.sheet.warnings, msg)
+		return
+	}
 	if a.o.json {
 		emit(a.stderr, struct {
 			Warning string `json:"warning"`
@@ -385,6 +407,8 @@ func (a *app) parse(args []string) error {
 			on(&o.dryRun)
 		case "--json":
 			on(&o.json)
+		case "--overlay":
+			on(&o.overlay)
 		case "--targets", "--list":
 			err = operation(flag)
 			i++
@@ -412,6 +436,9 @@ func (a *app) parse(args []string) error {
 	}
 	if o.operation != "" && scheduling {
 		return fail("usage", "Scheduling options cannot be combined with %s.", o.operation)
+	}
+	if o.overlay && (o.json || o.pane == "") {
+		return failure{code: noOverlay, kind: "usage"}
 	}
 	return nil
 }
@@ -467,7 +494,7 @@ func (a *app) run(args []string) (retErr error) {
 	// Without --at the send time comes from the target's usage-limit notice,
 	// and a detected time is only taken unseen when --auto says so.
 	detect := o.at == ""
-	if detect && !o.auto && !a.stdinTTY() {
+	if detect && !o.auto && !o.overlay && !a.stdinTTY() {
 		return die("No --at, and no terminal to confirm a detected time on. Pass --at, or --auto to take the detected time unconfirmed.")
 	}
 
@@ -623,7 +650,8 @@ func (a *app) run(args []string) (retErr error) {
 	}
 
 	if o.dryRun {
-		if installErr != nil {
+		// The overlay says it is a dry run, and has no room for why.
+		if installErr != nil && !o.overlay {
 			a.warn(fmt.Sprintf("Warning: this build cannot arm jobs (%v), so a real run would be refused. %s", installErr, installHint))
 		}
 		a.receipt(sched, now)
@@ -684,6 +712,10 @@ func (a *app) run(args []string) (retErr error) {
 // is the rail's end, and stdout gets it only when that is not the same
 // terminal.
 func (a *app) receipt(s show.Scheduled, now int64) {
+	if a.sheet != nil {
+		a.sheet.done(s, now)
+		return
+	}
 	if a.ask != nil {
 		a.ask.say(s.RailEnd(a.ask.c, now))
 		if a.stdoutTTY() && !a.o.json {
@@ -949,11 +981,11 @@ func limitNote(st limit.Status, now int64) string {
 	var note string
 	switch {
 	case st.State == limit.Over && st.Reset != 0:
-		note = "limit over since " + noteTime(st.Reset, now)
+		note = "limit over since " + show.Clock(st.Reset, now)
 	case st.State == limit.Over:
 		note = "limit over"
 	case st.Reset != 0:
-		note = "resets " + noteTime(st.Reset, now)
+		note = "resets " + show.Clock(st.Reset, now)
 	default:
 		note = "reset unknown"
 	}
@@ -968,23 +1000,6 @@ func limitNote(st limit.Status, now int64) string {
 		note += " (" + strings.Join(parts, ", ") + ")"
 	}
 	return note
-}
-
-// noteTime formats a reset as briefly as it reads unambiguously: the time
-// alone today, with the weekday in the six days after, with the date beyond.
-func noteTime(epoch, now int64) string {
-	day := func(e int64) time.Time {
-		y, m, d := time.Unix(e, 0).In(when.Loc).Date()
-		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-	}
-	switch days := day(epoch).Sub(day(now)) / (24 * time.Hour); {
-	case days == 0:
-		return when.Format(epoch, when.Minute)
-	case days > 0 && days <= 6:
-		return when.Format(epoch, when.WeekdayMinute)
-	default:
-		return when.Format(epoch, when.MonthDayMinute)
-	}
 }
 
 // warnBeforeReset warns when a text send set with --at lands before the reset
@@ -1040,6 +1055,9 @@ func (a *app) detectAt(now int64) (int64, error) {
 			}
 		}
 		return proposed, nil
+	}
+	if a.sheet != nil {
+		return a.askOnSheet(report, proposed, fromNow)
 	}
 	q, err := a.asking()
 	if err != nil {

@@ -74,9 +74,9 @@ func (c Client) execute(timeout time.Duration, stderr io.Writer, args ...string)
 		err = ctx.Err()
 	}
 	if err == nil {
-		// agent read stdout is raw terminal text, which may itself contain
-		// JSON examples or logs. Herdr command errors use stderr.
-		if len(args) < 2 || args[0] != "agent" || args[1] != "read" {
+		// agent read and pane read print raw terminal text, which may itself
+		// contain JSON examples or logs. Herdr command errors use stderr.
+		if len(args) < 2 || args[1] != "read" {
 			err = responseError(out.String())
 		}
 		if err == nil {
@@ -226,6 +226,16 @@ func (c Client) ProcName(pane string) string {
 // and reports failures separately from a valid empty screen.
 func (c Client) Read(pane, source string, lines int) (string, error) {
 	return c.output(nil, "agent", "read", pane, "--source", source, "--lines", strconv.Itoa(lines))
+}
+
+// Screen is the text on a pane's screen, a line per row, or nothing when it
+// cannot be read. Unlike Read, it takes a plain pane too.
+func (c Client) Screen(pane string) []string {
+	out, _, err := c.execute(2*time.Second, nil, "pane", "read", pane, "--source", "visible", "--format", "text")
+	if err != nil {
+		return nil
+	}
+	return strings.Split(strings.TrimRight(out, "\n"), "\n")
 }
 
 // Unreadable is the status State reports when the query itself failed, which

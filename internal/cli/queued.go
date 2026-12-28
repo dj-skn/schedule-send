@@ -112,9 +112,9 @@ func queuedMarks(marks map[string]target.Mark, sends map[string][]queuedSend, no
 // 16:01", or "2 sends, next 16:01".
 func queuedNote(sends []queuedSend, now int64) string {
 	if len(sends) == 1 {
-		return "sends " + noteTime(sends[0].at, now)
+		return "sends " + show.Clock(sends[0].at, now)
 	}
-	return fmt.Sprintf("%d sends, next %s", len(sends), noteTime(sends[0].at, now))
+	return fmt.Sprintf("%d sends, next %s", len(sends), show.Clock(sends[0].at, now))
 }
 
 func (a *app) queuedTimes(pane string) []int64 {

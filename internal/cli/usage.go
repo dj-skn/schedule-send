@@ -57,6 +57,8 @@ Other:
   --dry-run              Print the resolved target and the timer, change nothing.
   --json                 Print JSON instead. Prompts are unchanged, and a pipe
                          without this flag stays key=value.
+  --overlay              Ask over a dimmed view of the --pane target, taking the
+                         whole terminal, as the Herdr plugin does.
   --targets              List every pane, with each agent's usage limit.
   -h, --help             Show this help.
   --version              Show the version.
